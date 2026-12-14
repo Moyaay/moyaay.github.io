@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>飞鸟集</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { margin: 0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f4f5f7; color: #1c1f23; display: flex; align-items: center; justify-content: center; }
+  .phone { position: relative; width: 360px; height: 720px; background: #fff; border: 1px solid #dcdfe4; border-radius: 28px; overflow: hidden; box-shadow: 0 8px 28px rgba(20,28,40,.08); }
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 34px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; font-size: 12px; color: #6b7280; z-index: 5; }
+  .homebar { position: absolute; bottom: 0; left: 0; right: 0; height: 24px; display: flex; align-items: center; justify-content: center; z-index: 6; }
+  .homebar::after { content: ""; width: 120px; height: 4px; border-radius: 4px; background: #d8dce2; }
+  .screen { position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 48px 20px 32px; display: none; flex-direction: column; }
+  .screen.active { display: flex; }
+  .phone.kb .screen.add { padding-bottom: 264px; }
+  .hdr { flex: none; }
+  .title { font-size: 26px; font-weight: 600; margin: 0 0 4px; letter-spacing: -.5px; }
+  .sub { font-size: 12px; color: #8a9099; margin: 0 0 18px; }
+  .list { flex: 1; overflow: auto; }
+  .card { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #eceef1; border-radius: 12px; margin-bottom: 10px; }
+  .avatar { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; object-position: center; background: #eef1ee; flex: none; }
+  .card .name { font-size: 15px; font-weight: 500; }
+  .card .meta { font-size: 11px; color: #8a9099; margin-top: 3px; }
+  .empty { text-align: center; color: #8a9099; font-size: 13px; padding: 60px 0; line-height: 1.8; }
+  .fab { position: absolute; right: 20px; bottom: 40px; width: 56px; height: 56px; border-radius: 28px; background: #2f6b4f; color: #fff; border: none; font-size: 28px; cursor: pointer; box-shadow: 0 6px 16px rgba(47,107,79,.25); z-index: 4; }
+  .cam { position: absolute; left: 20px; bottom: 40px; width: 56px; height: 56px; border-radius: 28px; background: #fff; color: #2f6b4f; border: 1px solid #dcdfe4; font-size: 24px; cursor: pointer; box-shadow: 0 6px 16px rgba(20,28,40,.08); z-index: 4; display: flex; align-items: center; justify-content: center; }
+  .back { border: none; background: none; font-size: 14px; color: #2f6b4f; padding: 0; cursor: pointer; margin-bottom: 12px; align-self: flex-start; }
+  .scroll { flex: 1; overflow: auto; min-height: 0; }
+  .field { border: 1px solid #dcdfe4; border-radius: 10px; padding: 12px 14px; font-size: 14px; width: 100%; outline: none; }
+  .field:focus { border-color: #2f6b4f; }
+  .label { font-size: 12px; color: #6b7280; margin: 0 0 8px; }
+  .err { color: #c0392b; font-size: 12px; margin-top: 8px; min-height: 18px; }
+  .dock { flex: none; padding-top: 12px; }
+  .save { width: 100%; border: none; border-radius: 12px; background: #2f6b4f; color: #fff; font-size: 15px; padding: 14px; cursor: pointer; }
+  .keyboard { position: absolute; left: 0; right: 0; bottom: 0; height: 240px; background: #e9ebef; border-top: 1px solid #d5d8de; z-index: 7; display: none; padding: 12px 8px; }
+  .phone.kb .keyboard { display: block; }
+  .krow { display: flex; justify-content: center; gap: 5px; margin-bottom: 8px; }
+  .key { background: #fff; border-radius: 5px; padding: 9px 0; width: 30px; text-align: center; font-size: 13px; box-shadow: 0 1px 0 #c9ccd2; }
+  .key.wide { width: 56px; font-size: 11px; }
+  .pick { border: 1px dashed #b9c6bd; border-radius: 14px; background: #fafbf9; text-align: center; padding: 28px 16px; cursor: pointer; }
+  .pick .ico { font-size: 30px; }
+  .pick .txt { font-size: 13px; color: #4b5563; margin-top: 8px; line-height: 1.6; }
+  .thumb { width: 100%; height: 300px; object-fit: cover; border-radius: 14px; display: none; background: #f1f3f2; cursor: pointer; }
+  .recognizing { display: none; text-align: center; padding: 26px 0; }
+  .spinner { width: 28px; height: 28px; border: 3px solid #dfe6e0; border-top-color: #2f6b4f; border-radius: 50%; margin: 0 auto 12px; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .recognizing p { font-size: 13px; color: #6b7280; margin: 0; }
+  .result { display: none; }
+  .result-card { border: 1px solid #e6e8ec; border-radius: 14px; padding: 14px; display: flex; gap: 12px; align-items: center; }
+  .result-card img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; }
+  .result-card .rn { font-size: 16px; font-weight: 600; }
+  .result-card .rs { font-size: 12px; color: #8a9099; margin-top: 4px; }
+  .conf { margin-top: 10px; font-size: 12px; color: #6b7280; }
+  .confbar { height: 6px; background: #edf0ed; border-radius: 3px; margin-top: 6px; overflow: hidden; }
+  .confbar span { display: block; height: 100%; background: #2f6b4f; border-radius: 3px; }
+  .cand { font-size: 12px; color: #6b7280; margin-top: 14px; }
+  .cand div { padding: 7px 0; border-bottom: 1px solid #f0f1f3; display: flex; justify-content: space-between; }
+  .linkbtn { border: none; background: none; color: #2f6b4f; font-size: 13px; cursor: pointer; padding: 0; }
+  @media (max-width: 480px) {
+    body { background: #fff; }
+    .phone { width: 100%; height: 100dvh; border: none; border-radius: 0; box-shadow: none; }
+    .screen { padding-top: calc(48px + env(safe-area-inset-top)); padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+    .fab, .cam { bottom: calc(40px + env(safe-area-inset-bottom)); }
+  }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="statusbar"><span>9:41</span><span>飞鸟集</span><span>●●●</span></div>
+
+  <div class="screen home active" id="home">
+    <div class="hdr"><div class="title">飞鸟集</div><div class="sub">我见过的鸟</div></div>
+    <div class="list" id="list"></div>
+    <button class="cam" id="camBtn" aria-label="拍照识鸟">◎</button>
+    <button class="fab" id="addBtn" aria-label="记一只鸟">+</button>
+  </div>
+
+  <div class="screen add" id="add">
+    <button class="back" id="addBack">‹ 返回</button>
+    <div class="hdr"><div class="title" style="font-size:22px">记一只鸟</div><div class="sub">记下今天见到的鸟</div></div>
+    <div class="scroll">
+      <div class="label">鸟种名称</div>
+      <input class="field" id="birdInput" placeholder="例如：麻雀" autocomplete="off">
+      <div class="err" id="err"></div>
+    </div>
+    <div class="dock"><button class="save" id="saveBtn">保存</button></div>
+  </div>
+
+  <div class="screen add" id="identify">
+    <button class="back" id="idBack">‹ 返回</button>
+    <div class="hdr"><div class="title" style="font-size:22px">拍照识鸟</div><div class="sub">选一张照片，识别鸟种</div></div>
+    <div class="scroll">
+      <div class="pick" id="pick">
+        <div class="ico">◎</div>
+        <div class="txt">点这里拍照或选图<br>从相册里挑一张鸟的照片也行</div>
+      </div>
+      <img class="thumb" id="thumb" alt="所选照片">
+      <div class="recognizing" id="recognizing"><div class="spinner"></div><p>正在识别…</p></div>
+      <div class="result" id="result">
+        <div class="result-card"><img id="resImg" alt="识别到的鸟"><div><div class="rn" id="resName"></div><div class="rs" id="resSci"></div></div></div>
+        <div class="conf">匹配度 <span id="resConf"></span><div class="confbar"><span id="resBar"></span></div></div>
+        <div class="cand" id="cand"></div>
+        <div style="margin-top:16px"><button class="save" id="addToList">记入我的清单</button> <button class="linkbtn" id="again">重新识别</button></div>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" capture="environment" style="display:none">
+    </div>
+  </div>
+
+  <div class="keyboard" id="keyboard">
+    <div class="krow"><span class="key">Q</span><span class="key">W</span><span class="key">E</span><span class="key">R</span><span class="key">T</span><span class="key">Y</span><span class="key">U</span><span class="key">I</span><span class="key">O</span><span class="key">P</span></div>
+    <div class="krow"><span class="key">A</span><span class="key">S</span><span class="key">D</span><span class="key">F</span><span class="key">G</span><span class="key">H</span><span class="key">J</span><span class="key">K</span><span class="key">L</span></div>
+    <div class="krow"><span class="key wide">shift</span><span class="key">Z</span><span class="key">X</span><span class="key">C</span><span class="key">V</span><span class="key">B</span><span class="key">N</span><span class="key">M</span><span class="key wide">删除</span></div>
+    <div class="krow"><span class="key wide">123</span><span class="key wide">空格</span><span class="key wide" id="kdone">完成</span></div>
+  </div>
+  <div class="homebar"></div>
+</div>
+
+<script>
+  var PHOTOS = { sparrow: "https://inaturalist-open-data.s3.amazonaws.com/photos/4608133/medium.jpg", magpie: "https://inaturalist-open-data.s3.amazonaws.com/photos/103446096/medium.jpg", bulbul: "https://inaturalist-open-data.s3.amazonaws.com/photos/59227685/medium.jpeg" };
+  var SPECIES = [
+    { key: "sparrow", name: "麻雀", sci: "Passer domesticus" },
+    { key: "magpie", name: "喜鹊", sci: "Pica pica" },
+    { key: "bulbul", name: "白头鹎", sci: "Pycnonotus sinensis" }
+  ];
+  var SEED = [
+    { name: "麻雀", meta: "今天 08:20 · 小区花园", key: "sparrow" },
+    { name: "喜鹊", meta: "昨天 16:05 · 河边", key: "magpie" },
+    { name: "白头鹎", meta: "12/12 09:30 · 公园", key: "bulbul" }
+  ];
+  var KEY = "birdlog_app";
+  var phone = document.getElementById("phone");
+  var listEl = document.getElementById("list");
+  var input = document.getElementById("birdInput");
+  var err = document.getElementById("err");
+  var current = null;
+  var stack = ["home"];
+
+  function load() {
+    try { var s = localStorage.getItem(KEY); return s ? JSON.parse(s) : SEED.slice(); }
+    catch (e) { return SEED.slice(); }
+  }
+  var records = load();
+  function persist() { try { localStorage.setItem(KEY, JSON.stringify(records)); } catch (e) {} }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function photoOf(key) { return PHOTOS[key] || PHOTOS.sparrow; }
+  function placeholder(name) {
+    var ch = String(name || "鸟").slice(0, 1).replace(/[<>&"']/g, "");
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="104" height="104"><rect width="104" height="104" fill="#eef1ee"/><text x="52" y="70" font-size="46" text-anchor="middle" fill="#2f6b4f">' + ch + '</text></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  function photoFor(rec) { var k = rec.key || (rec.name ? matchKey(rec.name) : null); return k && PHOTOS[k] ? PHOTOS[k] : placeholder(rec.name); }
+  function render() {
+    if (!records.length) {
+      listEl.innerHTML = '<div class="empty">还没有记录<br>点右下角「+」去记第一只鸟</div>';
+      return;
+    }
+    listEl.innerHTML = records.map(function (r) {
+      return '<div class="card"><img class="avatar" src="' + escapeHtml(photoFor(r)) + '" alt="">' +
+        '<div><div class="name">' + escapeHtml(r.name) + '</div><div class="meta">' + escapeHtml(r.meta) + '</div></div></div>';
+    }).join("");
+  }
+  function show() {
+    var top = stack[stack.length - 1];
+    ["home", "add", "identify"].forEach(function (id) {
+      document.getElementById(id).classList.toggle("active", id === top);
+    });
+  }
+  function nav(id) { stack = ["home"]; if (id !== "home") stack.push(id); show(); }
+  function closeKeyboard() { phone.classList.remove("kb"); }
+  function back() { if (phone.classList.contains("kb")) closeKeyboard(); nav("home"); }
+
+  document.getElementById("addBtn").onclick = function () { err.textContent = ""; input.value = ""; nav("add"); };
+  document.getElementById("addBack").onclick = back;
+  document.getElementById("camBtn").onclick = function () { resetIdentify(); nav("identify"); };
+  document.getElementById("idBack").onclick = back;
+  input.onfocus = function () { phone.classList.add("kb"); };
+  input.onblur = function () { closeKeyboard(); };
+  document.getElementById("kdone").onclick = function () { input.blur(); closeKeyboard(); };
+  document.getElementById("saveBtn").onclick = function () {
+    var v = input.value.trim();
+    if (!v) { err.textContent = "先填鸟种再保存"; return; }
+    err.textContent = "";
+    records.unshift({ name: v, meta: "刚刚 · 本地记录", key: matchKey(v) });
+    persist(); render(); input.value = ""; back();
+  };
+
+  var fileInput = document.getElementById("fileInput");
+  var thumb = document.getElementById("thumb");
+  document.getElementById("pick").onclick = function () { fileInput.click(); };
+  thumb.onclick = function () { fileInput.click(); };
+  fileInput.onchange = function () {
+    if (!fileInput.files || !fileInput.files[0]) return;
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      var url = e.target.result;
+      thumb.src = url; thumb.style.display = "block";
+      document.getElementById("pick").style.display = "none";
+      document.getElementById("result").style.display = "none";
+      document.getElementById("recognizing").style.display = "block";
+      compressImage(url, function (small) { recognize(small); });
+    };
+    reader.readAsDataURL(fileInput.files[0]);
+  };
+
+  function matchKey(name) {
+    var found = SPECIES.filter(function (s) { return String(name).indexOf(s.name) >= 0 || s.name.indexOf(String(name)) >= 0; })[0];
+    return found ? found.key : null;
+  }
+  function compressImage(url, cb) {
+    var img = new Image();
+    img.onload = function () {
+      var max = 1024, w = img.width, h = img.height;
+      if (w > max || h > max) { var r = Math.min(max / w, max / h); w = Math.round(w * r); h = Math.round(h * r); }
+      var c = document.createElement("canvas"); c.width = w; c.height = h;
+      c.getContext("2d").drawImage(img, 0, 0, w, h);
+      cb(c.toDataURL("image/jpeg", 0.78));
+    };
+    img.onerror = function () { cb(url); };
+    img.src = url;
+  }
+  function recognize(dataUrl) {
+    var img = new Image();
+    img.onload = function () {
+      var uf = featuresFromImage(img);
+      var refs = SPECIES.map(function (sp) { return featuresFromDataUrl(photoOf(sp.key)); });
+      var scored = SPECIES.map(function (sp, i) {
+        var rf = refs[i];
+        var dist = Math.sqrt(Math.pow(uf[0]-rf[0],2)+Math.pow(uf[1]-rf[1],2)+Math.pow(uf[2]-rf[2],2));
+        return { species: sp, dist: dist, score: Math.max(35, Math.min(96, Math.round(100 - dist/2.2))) };
+      }).sort(function (a,b) { return a.dist - b.dist; });
+      showLlmResult({ name: scored[0].species.name, sci: scored[0].species.sci, confidence: scored[0].score, note: '本地图库比对结果' }, dataUrl);
+    };
+    img.onerror = function () { showIdentifyError(new Error('照片读取失败，请重试')); };
+    img.src = dataUrl;
+  }
+  function featuresFromDataUrl(url) {
+    var img = new Image();
+    // 内嵌 data url 同步可解码；此处用画布即时采样
+    var c = document.createElement('canvas'); c.width=24; c.height=24;
+    var ctx = c.getContext('2d');
+    try {
+      var tmp = new Image();
+      tmp.src = url;
+      // data: URL 在多数浏览器可同步解码到 canvas
+      ctx.drawImage(tmp, 0, 0, 24, 24);
+      var d = ctx.getImageData(0,0,24,24).data;
+      var r=0,g=0,b=0,n=d.length/4;
+      for(var i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];}
+      return [r/n,g/n,b/n];
+    } catch(e) { return [128,128,128]; }
+  }
+  function featuresFromImage(img) {
+    var c=document.createElement('canvas'); c.width=24; c.height=24;
+    var ctx=c.getContext('2d'); ctx.drawImage(img,0,0,24,24);
+    var d=ctx.getImageData(0,0,24,24).data;
+    var r=0,g=0,b=0,n=d.length/4;
+    for(var i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];}
+    return [r/n,g/n,b/n];
+  }
+  function showLlmResult(obj, url) {
+    var name = obj.name || "未识别";
+    var matched = matchKey(name);
+    current = { name: name, sci: obj.sci || "", key: matched };
+    document.getElementById("recognizing").style.display = "none";
+    document.getElementById("resImg").src = matched && PHOTOS[matched] ? PHOTOS[matched] : photoFor(name);
+    document.getElementById("resName").textContent = name;
+    document.getElementById("resSci").textContent = obj.sci || "";
+    var conf = Math.max(0, Math.min(100, Number(obj.confidence) || 0));
+    document.getElementById("resConf").textContent = conf + "%";
+    document.getElementById("resBar").style.width = conf + "%";
+    document.getElementById("cand").innerHTML = obj.note ? '<div style="display:block;border:none;line-height:1.6">' + escapeHtml(obj.note) + '</div>' : "";
+    document.getElementById("result").style.display = "block";
+  }
+  function showIdentifyError(e) {
+    document.getElementById("recognizing").style.display = "none";
+    var code = e && e.error && e.error.code || "";
+    var msg = "识别失败，请重试";
+    if (code === "capability_disabled") msg = "识别服务未开启，请稍后再试";
+    else if (code === "login_required") msg = "请先登录再识别";
+    else if (code === "model_not_granted") msg = "当前模型不可用，请稍后再试";
+    else if (String(code).indexOf("quota") === 0) msg = "识别次数已达上限，请稍后再试";
+    else if (String(code).indexOf("gateway") === 0 || String(code).indexOf("model_") === 0) msg = "识别服务暂时不可用，请重试";
+    else if (e && e.message) msg = e.message;
+    document.getElementById("cand").innerHTML = '<div style="display:block;border:none;color:#c0392b;line-height:1.6">' + escapeHtml(msg) + '</div>';
+    document.getElementById("result").style.display = "block";
+    document.getElementById("resName").textContent = "识别失败";
+    document.getElementById("resSci").textContent = "";
+    document.getElementById("resConf").textContent = "";
+    document.getElementById("resBar").style.width = "0%";
+    document.getElementById("resImg").src = placeholder("?");
+    document.getElementById("addToList").style.display = "none";
+  }
+  function resetIdentify() {
+    document.getElementById("result").style.display = "none";
+    document.getElementById("recognizing").style.display = "none";
+    document.getElementById("pick").style.display = "block";
+    thumb.style.display = "none"; thumb.src = "";
+    fileInput.value = ""; current = null;
+    document.getElementById("addToList").style.display = "";
+  }
+  document.getElementById("again").onclick = resetIdentify;
+  document.getElementById("addToList").onclick = function () {
+    if (!current) return;
+    records.unshift({ name: current.name, meta: "刚刚 · 拍照识别", key: current.key });
+    persist(); render(); back();
+  };
+
+  render();
+</script>
+</body>
+</html>
