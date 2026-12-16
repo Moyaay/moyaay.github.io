@@ -61,7 +61,10 @@
   .cand-row{display:flex;justify-content:space-between;font-size:12px;color:#6b7280;padding:5px 2px;border-bottom:1px solid #f0f1f3}
   .cand-row b{color:var(--ink);font-weight:500}
   .linkbtn{border:none;background:none;color:var(--green);font-size:14px;cursor:pointer;padding:0}
-  .toast{position:absolute;left:50%;bottom:110px;transform:translate(-50%,10px);background:rgba(32,37,43,.92);color:#fff;font-size:13px;padding:10px 18px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:8;white-space:nowrap}
+    .undo{position:absolute;right:16px;top:92px;border:1px solid var(--green);background:#fff;color:var(--green);font-size:12px;padding:6px 12px;border-radius:16px;cursor:pointer;z-index:5;display:none}
+  .undo.show{display:block}
+  .hint{font-size:11px;color:var(--muted);margin-left:8px}
+.toast{position:absolute;left:50%;bottom:110px;transform:translate(-50%,10px);background:rgba(32,37,43,.92);color:#fff;font-size:13px;padding:10px 18px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:8;white-space:nowrap}
   .toast.show{opacity:1;transform:translate(-50%,0)}
   .pick{border:1px dashed #b9c6bd;border-radius:14px;background:#fafbf9;text-align:center;padding:28px 16px;cursor:pointer}
   .pick .ico{font-size:30px;color:var(--teal)}
@@ -79,7 +82,8 @@
 
   <div class="screen home active" id="home">
     <img class="logo" id="logo" alt="飞鸟集">
-    <div class="sub">我见过的鸟</div>
+    <div class="sub">我见过的鸟<span class="hint">点卡片可编辑</span></div>
+    <button class="undo" id="undoBtn">↶ 撤销</button>
     <div class="list" id="list"></div>
     <button class="cam" id="camBtn"><span class="cam-ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3.2l1.4-2h7.8l1.4 2H21v10.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><circle cx="12" cy="13.5" r="3.4"/></svg></span><span class="cam-label">识鸟</span></button>
     <button class="fab" id="addBtn">+</button>
@@ -87,8 +91,8 @@
 
   <div class="screen add" id="add">
     <button class="back" id="addBack">‹ 返回</button>
-    <div class="hdr-title">记一只鸟</div>
-    <div class="hdr-sub">记下今天见到的鸟</div>
+    <div class="hdr-title" id="addTitle">记一只鸟</div>
+    <div class="hdr-sub" id="addSub">记下今天见到的鸟</div>
     <div class="scroll" style="margin-top:36px">
       <div class="label">鸟种名称</div>
       <input class="field" id="birdInput" placeholder="例如：麻雀" autocomplete="off">
@@ -134,22 +138,31 @@
   var KEY='birdlog_v4';
   var phone=document.getElementById('phone'),listEl=document.getElementById('list');
   var input=document.getElementById('birdInput'),err=document.getElementById('err');
-  var current=null;
+  var current=null, editIndex=-1, undoSnapshot=null;
   document.getElementById('logo').src=LOGO;
   function load(){try{var s=localStorage.getItem(KEY);return s?JSON.parse(s):SEED.slice()}catch(e){return SEED.slice()}}
   var records=load();
   function persist(){try{localStorage.setItem(KEY,JSON.stringify(records))}catch(e){}}
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function matchKey(n){var f=SPECIES.filter(function(s){return String(n).indexOf(s.name)>=0||s.name.indexOf(String(n))>=0})[0];return f?f.key:null}
-  function photoFor(r){var k=r.key||(r.name?matchKey(r.name):null);return k&&PHOTOS[k]?PHOTOS[k]:''}
+  function photoFor(r){var k=r.key||(r.name?matchKey(r.name):null);if(k&&PHOTOS[k])return PHOTOS[k];var ch=String(r.name||'鸟').slice(0,1).replace(/[<>&"']/g,'');return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="104" height="104"><rect width="104" height="104" fill="#eef1ee"/><text x="52" y="70" font-size="46" text-anchor="middle" fill="#2f6b4f">'+ch+'</text></svg>')}
   function render(){
     if(!records.length){listEl.innerHTML='<div class="empty">还没有记录<br>点右下角「+」去记第一只鸟</div>';return}
-    listEl.innerHTML=records.map(function(r){return '<div class="card"><img class="avatar" src="'+esc(photoFor(r))+'" alt=""><div><div class="name">'+esc(r.name)+'</div><div class="meta">'+esc(r.meta)+'</div></div></div>'}).join('')
+    listEl.innerHTML=records.map(function(r,i){return '<div class="card" data-idx="'+i+'" style="cursor:pointer"><img class="avatar" src="'+esc(photoFor(r))+'" alt=""><div><div class="name">'+esc(r.name)+'</div><div class="meta">'+esc(r.meta)+'</div></div><div class="hint">编辑</div></div>'}).join('');
+    listEl.querySelectorAll('.card').forEach(function(el){el.onclick=function(){openEdit(Number(el.getAttribute('data-idx')))}});
   }
   function show(id){['home','add','identify'].forEach(function(x){document.getElementById(x).classList.toggle('active',x===id)})}
   function nav(id){show(id)}
   function toast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},1500)}
-  document.getElementById('addBtn').onclick=function(){err.textContent='';input.value='';nav('add')};
+  document.getElementById('addBtn').onclick=function(){err.textContent='';input.value='';editIndex=-1;document.getElementById('addTitle').textContent='记一只鸟';document.getElementById('addSub').textContent='记下今天见到的鸟';document.getElementById('saveBtn').textContent='保存';nav('add')};
+  function openEdit(i){
+    undoSnapshot=JSON.parse(JSON.stringify(records));
+    editIndex=i;err.textContent='';input.value=records[i].name;
+    document.getElementById('addTitle').textContent='编辑这只鸟';
+    document.getElementById('addSub').textContent='改完点更新，可撤销';
+    document.getElementById('saveBtn').textContent='更新';
+    nav('add');
+  }
   document.getElementById('addBack').onclick=function(){nav('home')};
   document.getElementById('camBtn').onclick=function(){resetIdentify();nav('identify')};
   document.getElementById('idBack').onclick=function(){nav('home')};
@@ -159,9 +172,13 @@
   document.getElementById('saveBtn').onclick=function(){
     var v=input.value.trim();
     if(!v){err.textContent='先填鸟种再保存';return}
-    err.textContent='';records.unshift({name:v,meta:'刚刚 · 本地记录',key:matchKey(v)});
-    persist();render();input.value='';nav('home');
-    toast('已记入飞鸟集 ✓');
+    err.textContent='';undoSnapshot=JSON.parse(JSON.stringify(records));
+    if(editIndex>=0){records[editIndex].name=v;records[editIndex].meta='刚刚 · 已编辑';records[editIndex].key=matchKey(v);toast('已更新 ✓');}
+    else{records.unshift({name:v,meta:'刚刚 · 本地记录',key:matchKey(v)});toast('已记入飞鸟集 ✓');}
+    persist();render();input.value='';editIndex=-1;
+    document.getElementById('addTitle').textContent='记一只鸟';document.getElementById('addSub').textContent='记下今天见到的鸟';document.getElementById('saveBtn').textContent='保存';
+    document.getElementById('undoBtn').classList.add('show');
+    nav('home');
   };
   var fileInput=document.getElementById('fileInput');
   document.getElementById('pick').onclick=function(){fileInput.click()};
@@ -205,8 +222,15 @@
   document.getElementById('again').onclick=resetIdentify;
   document.getElementById('addToList').onclick=function(){
     if(!current)return;
+    undoSnapshot=JSON.parse(JSON.stringify(records));
     records.unshift({name:current.name,meta:'刚刚 · 拍照识别',key:current.key});
     persist();render();nav('home');toast('已录入我的飞鸟集 ✓');
+    document.getElementById('undoBtn').classList.add('show');
+  };
+  document.getElementById('undoBtn').onclick=function(){
+    if(!undoSnapshot)return;
+    records=undoSnapshot;persist();render();
+    this.classList.remove('show');undoSnapshot=null;toast('已撤销 ✓');
   };
   render();
   var h=location.hash;
